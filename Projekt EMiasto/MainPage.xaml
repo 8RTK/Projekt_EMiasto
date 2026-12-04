@@ -8,6 +8,9 @@
         <Button Text="Filtry dzielnic — w przygotowaniu"
                 HorizontalOptions="Start"
                 IsEnabled="False" />
-        <HybridWebView x:Name="DistrictMap" Grid.Row="1" HandlerChanged="OnMapHandlerChanged" />
+        <HybridWebView x:Name="DistrictMap"
+                       Grid.Row="1"
+                       HandlerChanged="OnMapHandlerChanged"
+                       RawMessageReceived="OnMapRawMessageReceived" />
     </Grid>
 </ContentPage>

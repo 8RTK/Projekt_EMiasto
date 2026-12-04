@@ -23,16 +23,61 @@
             color: #23322a;
             font: 14px system-ui, sans-serif;
         }
+        #station-status {
+            position: absolute;
+            z-index: 1000;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: max-content;
+            max-width: 70%;
+            padding: 8px 12px;
+            border-radius: 6px;
+            background: white;
+            color: #23322a;
+            font: 14px system-ui, sans-serif;
+        }
     </style>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
             crossorigin="anonymous"></script>
+    <script src="_framework/hybridwebview.js"></script>
 </head>
 <body>
     <div id="map" aria-label="Mapa dzielnic Krakowa"></div>
     <div id="map-status" role="status">Ładowanie mapy…</div>
+    <div id="station-status" role="status">Ładowanie stacji GIOŚ…</div>
     <script>
         const mapStatus = document.getElementById("map-status");
+        const stationStatus = document.getElementById("station-status");
+        let stationLayer;
+
+        window.addStations = stations => {
+            for (const station of stations) {
+                const marker = L.circleMarker([station.latitude, station.longitude], {
+                    radius: 7,
+                    color: "#ffffff",
+                    weight: 2,
+                    fillColor: "#d05b46",
+                    fillOpacity: 1
+                });
+                const popup = document.createElement("div");
+                const name = document.createElement("strong");
+                name.textContent = station.name || "Stacja GIOŚ";
+                const details = document.createElement("div");
+                details.textContent = `${station.code}${station.address ? " · " + station.address : ""}`;
+                popup.append(name, details);
+                marker.bindPopup(popup);
+                stationLayer.addLayer(marker);
+            }
+
+            stationStatus.hidden = true;
+        };
+
+        window.showStationError = message => {
+            stationStatus.textContent = message || "Nie udało się pobrać stacji GIOŚ.";
+            stationStatus.hidden = false;
+        };
 
         async function showMap() {
             if (!window.L) {
@@ -50,6 +95,7 @@
                 maxZoom: 18,
                 maxBoundsViscosity: 1
             });
+            stationLayer = L.layerGroup().addTo(map);
 
             const districtLayer = L.geoJSON(districts, {
                 style: { color: "#20594a", weight: 2, fillColor: "#4c9f83", fillOpacity: 0.13 },
@@ -83,8 +129,8 @@
             }).addTo(map);
             districtLayer.addTo(map);
 
-            const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <a href="https://msip.krakow.pl/dataset/1483">MSIP Kraków</a>',
+            const tiles = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+                attribution: 'Tiles &copy; Esri, HERE, Garmin, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors and the GIS user community · <a href="https://msip.krakow.pl/dataset/1483">MSIP Kraków</a> · <a href="https://powietrze.gios.gov.pl/pjp">GIOŚ</a>',
                 bounds: viewBounds,
                 noWrap: true,
                 maxZoom: 18
@@ -97,6 +143,15 @@
                 mapStatus.textContent = "Podkład mapy jest częściowo niedostępny.";
             });
             tiles.addTo(map);
+            if (window.HybridWebView?.SendRawMessage) {
+                window.HybridWebView.SendRawMessage("map-ready");
+            } else {
+                stationStatus.textContent = "Nie udało się połączyć mapy z aplikacją.";
+            }
+            window.setTimeout(() => {
+                if (!stationStatus.hidden && stationStatus.textContent === "Ładowanie stacji GIOŚ…")
+                    stationStatus.textContent = "Brak odpowiedzi z aplikacji lub API GIOŚ.";
+            }, 15000);
         }
 
         showMap().catch(() => {
