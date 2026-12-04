@@ -1,5 +1,5 @@
 ﻿namespace Projekt_EMiasto;
-
+// komentarz do main page 
 public partial class MainPage : ContentPage
 {
     int count = 0;
