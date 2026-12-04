@@ -2,22 +2,33 @@
 
 public partial class MainPage : ContentPage
 {
-    int count = 0;
+    private const string MapUserAgent = "ProjektEMiasto/1.0";
 
     public MainPage()
     {
         InitializeComponent();
     }
 
-    private void OnCounterClicked(object? sender, EventArgs e)
+    private void OnMapHandlerChanged(object? sender, EventArgs e)
     {
-        count++;
-
-        if (count == 1)
-            CounterBtn.Text = $"Clicked {count} time";
-        else
-            CounterBtn.Text = $"Clicked {count} times";
-
-        SemanticScreenReader.Announce(CounterBtn.Text);
+#if WINDOWS
+        if (DistrictMap.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.WebView2 webView)
+        {
+            if (webView.CoreWebView2 is { } core)
+                core.Settings.UserAgent = MapUserAgent;
+            else
+                webView.CoreWebView2Initialized += (_, _) =>
+                {
+                    if (webView.CoreWebView2 is { } initializedCore)
+                        initializedCore.Settings.UserAgent = MapUserAgent;
+                };
+        }
+#elif ANDROID
+        if (DistrictMap.Handler?.PlatformView is Android.Webkit.WebView { Settings: { } settings })
+            settings.UserAgentString = $"{settings.UserAgentString} {MapUserAgent}";
+#elif IOS || MACCATALYST
+        if (DistrictMap.Handler?.PlatformView is WebKit.WKWebView webView)
+            webView.CustomUserAgent = MapUserAgent;
+#endif
     }
 }

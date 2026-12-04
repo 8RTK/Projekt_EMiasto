@@ -7,7 +7,7 @@
     Title="Projekt_EMiasto">
 
     <ShellContent
-        Title="Home"
+        Title="Mapa Krakowa"
         ContentTemplate="{DataTemplate local:MainPage}"
         Route="MainPage" />
 

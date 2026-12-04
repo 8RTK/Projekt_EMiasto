@@ -1,0 +1,107 @@
+﻿<!doctype html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>Mapa dzielnic Krakowa</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        html, body, #map { height: 100%; margin: 0; }
+        body, #map { background: #e8eee8; }
+        #map-status {
+            position: absolute;
+            z-index: 1000;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: max-content;
+            max-width: 70%;
+            padding: 8px 12px;
+            border-radius: 6px;
+            background: white;
+            color: #23322a;
+            font: 14px system-ui, sans-serif;
+        }
+    </style>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin="anonymous"></script>
+</head>
+<body>
+    <div id="map" aria-label="Mapa dzielnic Krakowa"></div>
+    <div id="map-status" role="status">Ładowanie mapy…</div>
+    <script>
+        const mapStatus = document.getElementById("map-status");
+
+        async function showMap() {
+            if (!window.L) {
+                mapStatus.textContent = "Mapa jest niedostępna. Sprawdź połączenie z internetem.";
+                return;
+            }
+
+            const response = await fetch("dzielnice.json");
+            if (!response.ok) {
+                throw new Error("Nie udało się wczytać granic dzielnic.");
+            }
+            const districts = await response.json();
+
+            const map = L.map("map", {
+                maxZoom: 18,
+                maxBoundsViscosity: 1
+            });
+
+            const districtLayer = L.geoJSON(districts, {
+                style: { color: "#20594a", weight: 2, fillColor: "#4c9f83", fillOpacity: 0.13 },
+                onEachFeature: (district, layer) => {
+                    const name = document.createElement("span");
+                    name.textContent = district.properties.number + " · " + district.properties.name;
+                    layer.bindPopup(name);
+                }
+            });
+            const cityBounds = districtLayer.getBounds();
+            const viewBounds = cityBounds.pad(0.1);
+            map.setMaxBounds(viewBounds);
+            map.fitBounds(viewBounds);
+            map.setMinZoom(map.getZoom());
+
+            map.on("resize", () => {
+                map.setMinZoom(0);
+                const cityZoom = map.getBoundsZoom(viewBounds);
+                map.setMinZoom(cityZoom);
+            });
+
+            // Wycięcia w masce odsłaniają dzielnice, a resztę podkładu zakrywają.
+            const outerRing = [[-85, -180], [-85, 180], [85, 180], [85, -180]];
+            const districtRings = districts.features.flatMap(district =>
+                district.geometry.coordinates.map(ring => ring.map(([lon, lat]) => [lat, lon])));
+            L.polygon([outerRing, ...districtRings], {
+                stroke: false,
+                fillColor: "#e8eee8",
+                fillOpacity: 1,
+                interactive: false
+            }).addTo(map);
+            districtLayer.addTo(map);
+
+            const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <a href="https://msip.krakow.pl/dataset/1483">MSIP Kraków</a>',
+                bounds: viewBounds,
+                noWrap: true,
+                maxZoom: 18
+            });
+            tiles.on("tileload", () => {
+                mapStatus.hidden = true;
+            });
+            tiles.on("tileerror", () => {
+                mapStatus.hidden = false;
+                mapStatus.textContent = "Podkład mapy jest częściowo niedostępny.";
+            });
+            tiles.addTo(map);
+        }
+
+        showMap().catch(() => {
+            mapStatus.textContent = "Nie udało się wczytać mapy dzielnic.";
+        });
+    </script>
+</body>
+</html>
