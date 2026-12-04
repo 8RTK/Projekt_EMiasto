@@ -1,0 +1,3 @@
+1 szkielet fronta NAZWA APKI na górze I poniżej MAPA Krakowa z punktami pomiarowymi Krakowa na tej mapie 
+2 Podłączenie API dostosowanie info pod kątem krakowa
+3 Dopieszczenie fronta po kliknieciu w punkt na mapie rozwija się więcej info 
