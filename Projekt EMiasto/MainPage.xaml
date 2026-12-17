@@ -2,15 +2,17 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Projekt_EMiasto.MainPage"
-             Title="Mapa Krakowa">
+             Shell.NavBarIsVisible="False"
+             BackgroundColor="#F4F5EE">
+    <Grid RowDefinitions="Auto,*">
+        <VerticalStackLayout Padding="16,8" BackgroundColor="#173D36">
+            <Label Text="EMiasto" TextColor="#C5E694" FontAttributes="Bold" FontSize="16"/>
+            <Label Text="Powietrze w Krakowie" TextColor="White" FontSize="20"/>
+        </VerticalStackLayout>
 
-    <Grid RowDefinitions="Auto,*" Padding="16" RowSpacing="12">
-        <Button Text="Filtry dzielnic — w przygotowaniu"
-                HorizontalOptions="Start"
-                IsEnabled="False" />
         <HybridWebView x:Name="DistrictMap"
                        Grid.Row="1"
                        HandlerChanged="OnMapHandlerChanged"
-                       RawMessageReceived="OnMapRawMessageReceived" />
+                       RawMessageReceived="OnMapRawMessageReceived"/>
     </Grid>
 </ContentPage>

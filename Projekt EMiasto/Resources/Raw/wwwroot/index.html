@@ -6,157 +6,46 @@
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Mapa dzielnic Krakowa</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-    <style>
-        html, body, #map { height: 100%; margin: 0; }
-        body, #map { background: #e8eee8; }
-        #map-status {
-            position: absolute;
-            z-index: 1000;
-            top: 10px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: max-content;
-            max-width: 70%;
-            padding: 8px 12px;
-            border-radius: 6px;
-            background: white;
-            color: #23322a;
-            font: 14px system-ui, sans-serif;
-        }
-        #station-status {
-            position: absolute;
-            z-index: 1000;
-            bottom: 10px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: max-content;
-            max-width: 70%;
-            padding: 8px 12px;
-            border-radius: 6px;
-            background: white;
-            color: #23322a;
-            font: 14px system-ui, sans-serif;
-        }
-    </style>
+    <link rel="stylesheet" href="map.css">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
             crossorigin="anonymous"></script>
     <script src="_framework/hybridwebview.js"></script>
 </head>
 <body>
+    <header id="tools">
+        <div class="row">
+            <button id="locate" disabled>Moja lokalizacja</button>
+            <button id="refresh" disabled>Odśwież</button>
+        </div>
+        <div class="row">
+            <label><input id="colors" type="checkbox" checked> Kolory PM10</label>
+            <label><input id="points" type="checkbox" checked> Stacje</label>
+        </div>
+        <div class="row">
+            <select id="threshold" aria-label="Pokaż obszary według stężenia PM10">
+                <option value="0">Cały Kraków</option>
+                <option value="50">Od 50 µg/m³</option>
+                <option value="100">Od 100 µg/m³</option>
+            </select>
+            <div class="scale">
+                <b>Szacowane PM10 · µg/m³</b>
+                <div class="bar"></div>
+                <div class="ticks"><span>0</span><span>50</span><span>100+</span></div>
+            </div>
+        </div>
+        <section id="city-air" role="status" aria-atomic="true">
+            <strong id="quality">Kraków · czekam na dane</strong>
+            <span id="coverage"></span>
+            <span id="count"></span>
+        </section>
+        <div id="location-status" role="status"></div>
+    </header>
     <div id="map" aria-label="Mapa dzielnic Krakowa"></div>
     <div id="map-status" role="status">Ładowanie mapy…</div>
     <div id="station-status" role="status">Ładowanie stacji GIOŚ…</div>
-    <script>
-        const mapStatus = document.getElementById("map-status");
-        const stationStatus = document.getElementById("station-status");
-        let stationLayer;
-
-        window.addStations = stations => {
-            for (const station of stations) {
-                const marker = L.circleMarker([station.latitude, station.longitude], {
-                    radius: 7,
-                    color: "#ffffff",
-                    weight: 2,
-                    fillColor: "#d05b46",
-                    fillOpacity: 1
-                });
-                const popup = document.createElement("div");
-                const name = document.createElement("strong");
-                name.textContent = station.name || "Stacja GIOŚ";
-                const details = document.createElement("div");
-                details.textContent = `${station.code}${station.address ? " · " + station.address : ""}`;
-                popup.append(name, details);
-                marker.bindPopup(popup);
-                stationLayer.addLayer(marker);
-            }
-
-            stationStatus.hidden = true;
-        };
-
-        window.showStationError = message => {
-            stationStatus.textContent = message || "Nie udało się pobrać stacji GIOŚ.";
-            stationStatus.hidden = false;
-        };
-
-        async function showMap() {
-            if (!window.L) {
-                mapStatus.textContent = "Mapa jest niedostępna. Sprawdź połączenie z internetem.";
-                return;
-            }
-
-            const response = await fetch("dzielnice.json");
-            if (!response.ok) {
-                throw new Error("Nie udało się wczytać granic dzielnic.");
-            }
-            const districts = await response.json();
-
-            const map = L.map("map", {
-                maxZoom: 18,
-                maxBoundsViscosity: 1
-            });
-            stationLayer = L.layerGroup().addTo(map);
-
-            const districtLayer = L.geoJSON(districts, {
-                style: { color: "#20594a", weight: 2, fillColor: "#4c9f83", fillOpacity: 0.13 },
-                onEachFeature: (district, layer) => {
-                    const name = document.createElement("span");
-                    name.textContent = district.properties.number + " · " + district.properties.name;
-                    layer.bindPopup(name);
-                }
-            });
-            const cityBounds = districtLayer.getBounds();
-            const viewBounds = cityBounds.pad(0.1);
-            map.setMaxBounds(viewBounds);
-            map.fitBounds(viewBounds);
-            map.setMinZoom(map.getZoom());
-
-            map.on("resize", () => {
-                map.setMinZoom(0);
-                const cityZoom = map.getBoundsZoom(viewBounds);
-                map.setMinZoom(cityZoom);
-            });
-
-            // Wycięcia w masce odsłaniają dzielnice, a resztę podkładu zakrywają.
-            const outerRing = [[-85, -180], [-85, 180], [85, 180], [85, -180]];
-            const districtRings = districts.features.flatMap(district =>
-                district.geometry.coordinates.map(ring => ring.map(([lon, lat]) => [lat, lon])));
-            L.polygon([outerRing, ...districtRings], {
-                stroke: false,
-                fillColor: "#e8eee8",
-                fillOpacity: 1,
-                interactive: false
-            }).addTo(map);
-            districtLayer.addTo(map);
-
-            const tiles = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
-                attribution: 'Tiles &copy; Esri, HERE, Garmin, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors and the GIS user community · <a href="https://msip.krakow.pl/dataset/1483">MSIP Kraków</a> · <a href="https://powietrze.gios.gov.pl/pjp">GIOŚ</a>',
-                bounds: viewBounds,
-                noWrap: true,
-                maxZoom: 18
-            });
-            tiles.on("tileload", () => {
-                mapStatus.hidden = true;
-            });
-            tiles.on("tileerror", () => {
-                mapStatus.hidden = false;
-                mapStatus.textContent = "Podkład mapy jest częściowo niedostępny.";
-            });
-            tiles.addTo(map);
-            if (window.HybridWebView?.SendRawMessage) {
-                window.HybridWebView.SendRawMessage("map-ready");
-            } else {
-                stationStatus.textContent = "Nie udało się połączyć mapy z aplikacją.";
-            }
-            window.setTimeout(() => {
-                if (!stationStatus.hidden && stationStatus.textContent === "Ładowanie stacji GIOŚ…")
-                    stationStatus.textContent = "Brak odpowiedzi z aplikacji lub API GIOŚ.";
-            }, 15000);
-        }
-
-        showMap().catch(() => {
-            mapStatus.textContent = "Nie udało się wczytać mapy dzielnic.";
-        });
-    </script>
+    <script src="air.js"></script>
+    <script src="stations.js"></script>
+    <script src="map.js"></script>
 </body>
 </html>

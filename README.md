@@ -1,26 +1,50 @@
 ﻿# Projekt EMiasto
 
-Robimy aplikację o jakości powietrza w Krakowie. Ekran mapy pokazuje granice 18 dzielnic oraz punkty stacji GIOŚ z Krakowa, wybierane po kodzie zaczynającym się od `MPKRAK`. Po kliknięciu dzielnicy wyświetla się jej nazwa i numer; kliknięcie punktu stacji pokazuje jej nazwę i kod. Jasny podkład mapy pochodzi z Esri World Light Gray. Na ekranie jest przycisk filtrów, który włączymy w kolejnym etapie.
+Robimy aplikację o jakości powietrza w Krakowie. Na mapie widać granice 18 dzielnic i punkty stacji GIOŚ. Po kliknięciu dzielnicy pokazuje się jej nazwa i numer. Kliknięcie stacji pokazuje nazwę, kod i ulicę, jeśli GIOŚ podał ją w odpowiedzi.
 
 ## Zrobione
 
-- Mapa Leaflet z granicami 18 dzielnic Krakowa i możliwością sprawdzenia ich nazw.
-- Jasny podkład Esri World Light Gray.
-- Pobieranie stacji z API GIOŚ, filtrowanie krakowskich kodów `MPKRAK` i pokazywanie stacji na mapie.
-- Obsługa komunikacji między mapą a aplikacją MAUI oraz komunikaty o błędach ładowania stacji.
+- Podsumowanie nad mapą pokazuje typową jakość powietrza w Krakowie i najgorszą lokalną ocenę, jeśli jest gorsza. Sortujemy aktualne indeksy GIOŚ od najlepszego do najgorszego i wybieramy środkową kategorię (przy parzystej liczbie gorszą z dwóch środkowych). To szacunek aplikacji. Osobno pokazujemy średnią arytmetyczną PM10. Każde zestawienie wymaga co najmniej dwóch stacji z danymi z ostatnich trzech godzin. Filtry mapy nie zmieniają podsumowania.
+
+- Mapa Leaflet na jasnym podkładzie Esri World Light Gray. Przesuwanie i oddalanie są ograniczone do Krakowa, a podkład poza obrysami dzielnic jest zasłonięty. Przy powiększeniu 17 i 18 Leaflet skaluje kafelki z poziomu 16, ponieważ wyższe poziomy Esri zwracają obraz zastępczy nad Krakowem.
+- Kolor obszarów i punktów odpowiada PM10 w µg/m³. Skala przechodzi od zieleni przez żółty (50) do czerwieni (100 i więcej). Filtr ukrywa obszary poniżej wybranego progu. Szare punkty nie mają aktualnego pomiaru. Przełącznik „Kolory PM10” ukrywa warstwę barwną i zachowuje wybrany próg. Widoczność stacji można zmieniać niezależnie.
+- Kliknięcie dzielnicy pokazuje szacunek w wybranym miejscu. Używamy średniej ważonej odwrotnością kwadratu odległości na mapie. Uwzględniamy co najmniej dwie stacje z pomiarami do 3 godzin. Na obrzeżach i daleko od stacji wynik jest mniej pewny. Skala jest poglądowa. Oficjalny indeks GIOŚ można sprawdzić w szczegółach stacji.
+- Mapa pokazuje komunikaty, jeśli GIOŚ nie odpowiada w ciągu 15 sekund, zwraca błąd lub dane w innym formacie.
+
+Aplikacja otwiera mapę od razu. „Moja lokalizacja” prosi o dostęp do położenia i pokazuje jednorazową pozycję w zasięgu mapy. Ikony oznaczają Rynek Główny, Wawel, Plac Centralny i [UKEN przy ul. Podchorążych 2](https://www.uken.krakow.pl/infrastruktura-1/nowy-budynek-up-ul-podchorazych-2). Dotknij ikony lub najedź na nią, aby zobaczyć nazwę.
+
+## Jak pobieramy stacje
+
+1. Po przygotowaniu mapy Leaflet wysyła do aplikacji MAUI komunikat `map-ready`.
+2. Kod C# pobiera pierwszą stronę katalogu stacji GIOŚ z parametrami `page=0&size=500`. `size=500` ustala maksymalną liczbę rekordów na stronie. Filtrowanie odbywa się w aplikacji, która na razie odczytuje tylko pierwszą stronę. [Endpoint katalogu stacji](https://api.gios.gov.pl/pjp-api/v1/rest/station/findAll?page=0&size=500)
+3. Z pola `Lista stacji pomiarowych` wybieramy rekordy, których `Kod stacji` zaczyna się od `MPKRAK`. Wielkość liter nie ma znaczenia. Pomijamy rekordy bez nazwy lub współrzędnych, których nie da się odczytać.
+4. Kod, nazwa, opcjonalna ulica i współrzędne trafiają jako JSON do funkcji `addStations` w JavaScripcie. Leaflet rysuje z nich punkty. Podczas sprawdzenia API pierwsza strona zawierała 288 stacji, z czego 9 miało kod zaczynający się od `MPKRAK`.
+
+Dla każdej stacji pobieramy indeks z aqindex/getIndex. Przy starcie i po odświeżeniu aplikacja wyszukuje stanowisko PM10 w station/sensors i pobiera jego dane przez data/getData. Zalecenia są przypisane do kategorii polskiego indeksu. [Skala i zalecenia GIOŚ](https://powietrze.gios.gov.pl/pjp/content/health_informations?lang=pl)
+
+## Jak działa kolorowanie mapy
+
+Funkcja `estimate` w `air.js` przypisuje każdej stacji wagę równą 1/d², gdzie d oznacza odległość od wybranego punktu. Mnożymy pomiary przez ich wagi, sumujemy wyniki i dzielimy przez sumę wag. W miejscu stacji od razu zwracamy jej pomiar.
+
+Dla dwóch stacji z wynikami 100 i 50 µg/m³ w połowie drogi otrzymamy 75 µg/m³. Gdy pierwsza stacja jest dwa razy bliżej niż druga, jej waga jest cztery razy większa. Wynik wynosi wtedy (4 × 100 + 50) / 5 = 90 µg/m³.
 
 ## Gdzie co jest
 
 | Plik | Co zawiera |
 | --- | --- |
-| `Projekt EMiasto/MainPage.xaml` | Ekran startowy z mapą i przyciskiem filtrów. |
-| `Projekt EMiasto/MainPage.xaml.cs` | Pobieranie stacji z API GIOŚ, filtrowanie kodów `MPKRAK` i przekazanie ich do mapy; ustawienia widoku mapy dla platform. |
-| `Projekt EMiasto/Resources/Raw/wwwroot/index.html` | Mapa w Leaflet, ograniczenie przesuwania i oddalania oraz wyświetlanie granic dzielnic i punktów stacji. |
-| `Projekt EMiasto/Resources/Raw/wwwroot/dzielnice.json` | Lokalne granice dzielnic w GeJSON. Współrzędne przeliczyliśmy z EPSG:2178 na WGS84. |
+| `Projekt EMiasto/MainPage.xaml` | Widok mapy. |
+| `Projekt EMiasto/MainPage.xaml.cs` | Zapytanie do GIOŚ, filtrowanie kodów `MPKRAK`, obsługa błędów i przekazanie danych do mapy. |
+| `Projekt EMiasto/Resources/Raw/wwwroot/index.html` | Układ strony i przyciski. |
+| `Projekt EMiasto/Resources/Raw/wwwroot/map.js` | Uruchomienie Leaflet, granice dzielnic, ikony miejsc i lokalizacja. |
+| `Projekt EMiasto/Resources/Raw/wwwroot/map.css` | Wygląd mapy i panelu. |
+| `Projekt EMiasto/Resources/Raw/wwwroot/dzielnice.json` | Lokalne granice dzielnic w GeoJSON. Współrzędne przeliczyliśmy z EPSG:2178 na WGS84. |
+| `Projekt EMiasto/Resources/Raw/wwwroot/air.js` | Interpolacja PM10, filtry i średnia z pomiarów. |
+| `Projekt EMiasto/AirReadings.cs` | Indeks jakości powietrza i pomiary PM10. |
+| `Projekt EMiasto/Resources/Raw/wwwroot/stations.js` | Punkty stacji, szczegóły pomiarów i ocena powietrza w mieście. |
 | `Projekt EMiasto/AppShell.xaml` | Ustawienie mapy jako strony startowej. |
 
 ## Uruchomienie
 
-Otwórz `Projekt EMiasto.sln` w Riderze i uruchom projekt .NET MAUI na Windows albo Androidzie. Połączenie z internetem jest potrzebne do wczytania biblioteki Leaflet, podkładu mapy Esri i listy stacji z API GIOŚ.
+Otwórz `Projekt EMiasto.sln` w Riderze i uruchom projekt .NET 10 MAUI na Windows albo Androidzie. Połączenie z internetem jest potrzebne do pobrania biblioteki Leaflet, kafelków Esri i listy stacji z GIOŚ. Aplikacja korzysta z publicznych adresów skonfigurowanych w kodzie i nie wymaga wpisywania klucza API.
 
-Granice pochodzą z miejskiego katalogu danych, a dane stacji z API GIOŚ. [Dzielnice w katalogu MSIP Kraków](https://msip.krakow.pl/dataset/1483) · [API GIOŚ](https://powietrze.gios.gov.pl/pjp) · [Esri World Light Gray](https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer) · [OpenStreetMap](https://www.openstreetmap.org/copyright)
+Granice dzielnic są z miejskiego katalogu MSIP, katalog stacji z GIOŚ, a podkład mapy z Esri World Light Gray. [Dzielnice w katalogu MSIP Kraków](https://msip.krakow.pl/dataset/1483) · [Dokumentacja API GIOŚ](https://powietrze.gios.gov.pl/pjp/content/api?theme=default) · [Esri World Light Gray](https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer)

@@ -1,0 +1,284 @@
+﻿html, body {
+    height: 100%;
+    margin: 0;
+}
+
+body, #map {
+    background: #e8eee8;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    font: 14px system-ui,sans-serif;
+    color: #193e35;
+}
+
+#map {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+}
+
+#tools {
+    background: #fafbf5;
+    padding: 10px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 24px;
+    border-bottom: 1px solid #cbd9ce;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+button,select {
+    font: inherit;
+    border: 1px solid #cbd9ce;
+    border-radius: 12px;
+    background: white;
+    color: inherit;
+    padding: 9px 12px;
+    cursor: pointer;
+}
+
+#locate {
+    background: #244f40;
+    color: white;
+}
+
+button:disabled {
+    opacity: .55;
+}
+
+input {
+    accent-color: #244f40;
+    vertical-align: middle;
+}
+
+.scale {
+    font-size: 12px;
+    flex: auto;
+    min-width: 145px;
+}
+
+.bar {
+    margin: 4px 0 1px;
+    height: 7px;
+    border-radius: 5px;
+    background: linear-gradient(90deg,#18a568,#f5cc39,#d3283a);
+}
+
+.ticks {
+    display: flex;
+    justify-content: space-between;
+}
+
+#city-air {
+    order: -1;
+    flex-basis: 100%;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: 13px;
+    border-bottom: 1px solid #d5dfd4;
+    padding-bottom: 8px;
+}
+
+#quality {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+}
+
+#quality::before {
+    content: "";
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--quality-color,#77857e);
+}
+
+#count {
+    font-weight: 600;
+}
+
+#location-status {
+    font-size: 12px;
+}
+
+@media(max-width:680px){
+    #city-air {
+        font-size: 12px;
+        gap: 2px 12px;
+        padding-bottom: 5px;
+    }
+
+    #quality {
+        flex-basis: 100%;
+        font-size: 15px;
+    }
+
+}
+#location-status:empty {
+    display: none;
+}
+
+#map-status, #station-status {
+    position: absolute;
+    z-index: 1000;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 70%;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: white;
+    color: #23322a;
+    font: 14px system-ui,sans-serif;
+}
+
+#map-status {
+    top: 48%;
+}
+
+#station-status {
+    bottom: 46px;
+}
+
+@media(max-width:680px){
+    #tools {
+        padding: 8px;
+        gap: 6px;
+        font-size: 13px;
+    }
+
+    .row {
+        width: 100%;
+        justify-content: space-between;
+        gap: 5px;
+    }
+
+    button,select {
+        padding: 9px 7px;
+    }
+
+}
+.leaflet-popup-content {
+    color: #244536;
+    font: 14px/1.45 system-ui,sans-serif;
+}
+
+.leaflet-popup-content h3 {
+    margin: 4px 0;
+    font-size: 19px;
+}
+
+.leaflet-popup-content strong,.leaflet-popup-content small {
+    display: block;
+}
+
+.leaflet-popup-content strong {
+    margin-top: 12px;
+}
+
+.leaflet-popup-content p {
+    margin: 8px 0;
+}
+
+.leaflet-popup-content footer {
+    border-top: 1px solid #d5dfd4;
+    padding-top: 8px;
+}
+
+.place {
+    background: #fffaf0;
+    color: #51452a;
+    border: 0;
+    border-radius: 9px;
+    font-weight: 650;
+}
+
+.landmark {
+    --ink: #744626;
+    --dx: 0px;
+    --dy: 0px;
+}
+
+.campus {
+    --ink: #24488d;
+}
+
+.castle {
+    --ink: #903544;
+}
+
+.square {
+    --ink: #51427e;
+}
+
+.landmark span {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    inset: 0;
+    background: #fffdf6;
+    color: var(--ink);
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    box-shadow: 0 2px 6px #173d3640;
+    transform: translate(var(--dx),var(--dy));
+}
+
+.landmark svg {
+    width: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.overview .market {
+    --dx: 12px;
+    --dy: -12px;
+}
+
+.overview .castle {
+    --dy: 16px;
+}
+
+.overview .campus {
+    --dx: -14px;
+    --dy: -10px;
+}
+
+.overview .landmark::before {
+    content: "";
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    width: 6px;
+    height: 6px;
+    background: var(--ink);
+    border-radius: 50%;
+}
+
+@media(max-width:680px){
+    #tools .row:first-child button {
+        flex: 1;
+    }
+
+    #tools .row:nth-child(2) {
+        justify-content: flex-start;
+        gap: 18px;
+    }
+
+}

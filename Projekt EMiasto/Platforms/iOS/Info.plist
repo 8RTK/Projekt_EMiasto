@@ -45,5 +45,7 @@
 	</dict>
 	<key>XSAppIconAssets</key>
 	<string>Assets.xcassets/appicon.appiconset</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>Pokaż swoją pozycję na mapie Krakowa.</string>
 </dict>
 </plist>

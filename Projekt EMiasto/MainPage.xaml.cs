@@ -12,14 +12,60 @@ public partial class MainPage : ContentPage
     private static readonly HttpClient HttpClient = new();
     private static readonly TimeSpan StationsRequestTimeout = TimeSpan.FromSeconds(15);
     private bool _stationsLoadStarted;
+    private bool _locating;
 
-    public MainPage()
+    public MainPage() => InitializeComponent();
+
+    private async Task LocateAsync()
     {
-        InitializeComponent();
+        if (_locating) return;
+        _locating = true;
+        object result;
+        try
+        {
+            var permission = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
+            if (permission != PermissionStatus.Granted)
+                result = new { error = "Zezwól na lokalizację w ustawieniach urządzenia." };
+            else
+            {
+                var request = new GeolocationRequest(GeolocationAccuracy.High, TimeSpan.FromSeconds(15));
+                var point = await Geolocation.Default.GetLocationAsync(request);
+                result = point is null
+                    ? new { error = "Nie udało się ustalić pozycji. Spróbuj ponownie." }
+                    : new { lat = point.Latitude, lng = point.Longitude };
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex.Message);
+            result = new { error = "Lokalizacja niedostępna. Sprawdź ustawienia urządzenia." };
+        }
+        finally { _locating = false; }
+
+        await DistrictMap.EvaluateJavaScriptAsync($"window.showLocation({JsonSerializer.Serialize(result)})");
     }
 
+    private async Task SendReadingAsync(int id, bool pm10)
+    {
+        object reading;
+        try { reading = pm10 ? await AirReadings.Pm10Async(id) : await AirReadings.IndexAsync(id); }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or KeyNotFoundException or InvalidOperationException or IOException or FormatException)
+        {
+            Debug.WriteLine(ex.Message);
+            reading = new { id, error = true };
+        }
+        var callback = pm10 ? "updatePm" : "updateIndex";
+        await DistrictMap.EvaluateJavaScriptAsync($"window.{callback}({JsonSerializer.Serialize(reading)})");
+    }
+
+    // JavaScript zgłasza gotowość mapy lub prośbę o jednorazową lokalizację.
     private async void OnMapRawMessageReceived(object? sender, HybridWebViewRawMessageReceivedEventArgs e)
     {
+        if (e.Message == "locate")
+        {
+            await LocateAsync();
+            return;
+        }
         if (e.Message != "map-ready" || _stationsLoadStarted)
             return;
 
@@ -38,6 +84,8 @@ public partial class MainPage : ContentPage
                 stationList.ValueKind != JsonValueKind.Array)
                 throw new JsonException("Odpowiedź API nie zawiera listy stacji.");
 
+            // Prefiks kodu pozwala wybrać stacje krakowskie z ogólnopolskiego katalogu.
+            var stationIds = new HashSet<int>();
             var stations = new List<object>();
             foreach (var station in stationList.EnumerateArray())
             {
@@ -51,8 +99,14 @@ public partial class MainPage : ContentPage
                     continue;
 
                 var address = TryReadString(station, "Ulica", out var street) ? street : null;
+                if (!station.TryGetProperty("Identyfikator stacji", out var identifier) || !identifier.TryGetInt32(out var id))
+                    continue;
+                if (!stationIds.Add(id))
+                    continue;
+
                 stations.Add(new
                 {
+                    id,
                     code,
                     name,
                     address,
@@ -69,6 +123,7 @@ public partial class MainPage : ContentPage
 
             var stationsJson = JsonSerializer.Serialize(stations);
             await DistrictMap.EvaluateJavaScriptAsync($"window.addStations({stationsJson})");
+            await LoadReadingsAsync(stationIds);
         }
         catch (OperationCanceledException exception)
         {
@@ -88,6 +143,30 @@ public partial class MainPage : ContentPage
             Debug.WriteLine($"Nieprawidłowa odpowiedź API GIOŚ: {exception}");
             await ShowStationErrorAsync("API GIOŚ zwróciło dane w nieoczekiwanym formacie.");
         }
+        finally
+        {
+            _stationsLoadStarted = false;
+            await DistrictMap.EvaluateJavaScriptAsync("window.finishRefresh()");
+        }
+    }
+
+    private async Task LoadReadingsAsync(HashSet<int> stationIds)
+    {
+        // Pobieramy dane dla maksymalnie trzech stacji jednocześnie.
+        using var slots = new SemaphoreSlim(3);
+        await Task.WhenAll(stationIds.Select(async id =>
+        {
+            await slots.WaitAsync();
+            try
+            {
+                await SendReadingAsync(id, pm10: true);
+                await SendReadingAsync(id, pm10: false);
+            }
+            finally
+            {
+                slots.Release();
+            }
+        }));
     }
 
     private async Task ShowStationErrorAsync(string message)
