@@ -16,6 +16,37 @@ public partial class MainPage : ContentPage
 
     public MainPage() => InitializeComponent();
 
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        Connectivity.Current.ConnectivityChanged += OnConnectivityChanged;
+    }
+
+    protected override void OnDisappearing()
+    {
+        Connectivity.Current.ConnectivityChanged -= OnConnectivityChanged;
+        base.OnDisappearing();
+    }
+
+    private async void OnConnectivityChanged(object? sender, ConnectivityChangedEventArgs e)
+    {
+        try
+        {
+            // Zdarzenie systemowe może nadejść poza wątkiem interfejsu.
+            await MainThread.InvokeOnMainThreadAsync(SendConnectivityAsync);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Nie udało się przekazać stanu połączenia: {ex}");
+        }
+    }
+
+    private Task SendConnectivityAsync()
+    {
+        var online = Connectivity.Current.NetworkAccess == NetworkAccess.Internet;
+        return DistrictMap.EvaluateJavaScriptAsync($"window.setInternetStatus?.({JsonSerializer.Serialize(online)})");
+    }
+
     private async Task LocateAsync()
     {
         if (_locating) return;
@@ -24,16 +55,33 @@ public partial class MainPage : ContentPage
         try
         {
             var permission = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
-            if (permission != PermissionStatus.Granted)
-                result = new { error = "Zezwól na lokalizację w ustawieniach urządzenia." };
+            if (permission is not (PermissionStatus.Granted or PermissionStatus.Limited))
+                result = new { error = "Brak uprawnień do lokalizacji. Możesz je włączyć w ustawieniach aplikacji." };
             else
             {
                 var request = new GeolocationRequest(GeolocationAccuracy.High, TimeSpan.FromSeconds(15));
+                // Pobieramy aktualną pozycję. Przy błędzie nie korzystamy z ostatniej znanej.
                 var point = await Geolocation.Default.GetLocationAsync(request);
                 result = point is null
                     ? new { error = "Nie udało się ustalić pozycji. Spróbuj ponownie." }
                     : new { lat = point.Latitude, lng = point.Longitude };
             }
+        }
+        catch (FeatureNotEnabledException)
+        {
+            result = new { error = "Lokalizacja jest wyłączona. Włącz ją w ustawieniach urządzenia." };
+        }
+        catch (FeatureNotSupportedException)
+        {
+            result = new { error = "To urządzenie nie obsługuje lokalizacji." };
+        }
+        catch (PermissionException)
+        {
+            result = new { error = "Brak uprawnień do lokalizacji. Możesz je włączyć w ustawieniach aplikacji." };
+        }
+        catch (OperationCanceledException)
+        {
+            result = new { error = "Ustalanie pozycji trwało zbyt długo. Spróbuj ponownie." };
         }
         catch (Exception ex)
         {
@@ -61,18 +109,45 @@ public partial class MainPage : ContentPage
     // JavaScript zgłasza gotowość mapy lub prośbę o jednorazową lokalizację.
     private async void OnMapRawMessageReceived(object? sender, HybridWebViewRawMessageReceivedEventArgs e)
     {
-        if (e.Message == "locate")
+        try
+        {
+            // Android może dostarczyć wiadomość z WebView na wątku roboczym.
+            await MainThread.InvokeOnMainThreadAsync(() => HandleMapMessageAsync(e.Message));
+        }
+        catch (Exception exception)
+        {
+            // WebView może zostać zamknięty w trakcie pobierania danych.
+            Debug.WriteLine($"Nie udało się obsłużyć komunikatu mapy: {exception}");
+        }
+    }
+
+    private async Task HandleMapMessageAsync(string? message)
+    {
+        if (message == "network-status")
+        {
+            await SendConnectivityAsync();
+            return;
+        }
+
+        if (message == "locate")
         {
             await LocateAsync();
             return;
         }
-        if (e.Message != "map-ready" || _stationsLoadStarted)
+        if (message != "map-ready" || _stationsLoadStarted)
             return;
 
         _stationsLoadStarted = true;
 
         try
         {
+            if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+            {
+                await SendConnectivityAsync();
+                await ShowStationErrorAsync("Odśwież pomiary po odzyskaniu połączenia.");
+                return;
+            }
+
             using var cancellationTokenSource = new CancellationTokenSource(StationsRequestTimeout);
             using var response = await HttpClient.GetAsync(StationsApiUrl, cancellationTokenSource.Token);
             response.EnsureSuccessStatusCode();

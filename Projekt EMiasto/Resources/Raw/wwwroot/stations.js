@@ -1,4 +1,4 @@
-﻿const levels = {
+const levels = {
     "Bardzo dobry": ["#14744b", "Warunki sprzyjają spacerom i aktywności na zewnątrz."],
     "Dobry": ["#63aa39", "Możesz zaplanować zwykłą aktywność na świeżym powietrzu."],
     "Umiarkowany": ["#e8bd28", "Osoby szczególnie wrażliwe mogą rozważyć krótszy wysiłek na zewnątrz."],
@@ -13,6 +13,47 @@ const refresh = document.getElementById("refresh");
 const categories = Object.keys(levels);
 const descriptions = ["bardzo dobre", "dobre", "umiarkowane", "dostateczne", "złe", "bardzo złe"];
 let selectedRegion;
+const connectionStatus = document.getElementById("connection-status");
+let offline = false;
+let connectionTimer;
+
+function updateConnectionStatus() {
+    connectionStatus.hidden = !offline;
+    if (!offline) return;
+
+    // Pokazujemy godzinę pomiaru GIOŚ, a nie godzinę pobrania danych.
+    const readings = [...stationsById.values()];
+    const newest = field => readings.map(station => station[field]?.time).filter(Boolean).sort().at(-1);
+    const timestamps = [["PM10", newest("reading")], ["Indeks GIOŚ", newest("index")]]
+        .filter(([, time]) => time)
+        .map(([label, time]) => label + " · " + time.replace("T", " ").slice(0, 16));
+    connectionStatus.textContent = "Brak połączenia z internetem. " +
+        (timestamps.length ? "Ostatnie dostępne dane: " + timestamps.join("  |  ") : "Brak wcześniej pobranych pomiarów.");
+}
+
+// Krótka zwłoka zapobiega miganiu komunikatu przy przełączaniu Wi-Fi i danych mobilnych.
+window.setInternetStatus = online => {
+    clearTimeout(connectionTimer);
+    if (online) {
+        offline = false;
+        updateConnectionStatus();
+        return;
+    }
+
+    connectionTimer = setTimeout(() => {
+        offline = true;
+        updateConnectionStatus();
+    }, 1200);
+};
+
+if (window.HybridWebView?.SendRawMessage) {
+    window.HybridWebView.SendRawMessage("network-status");
+} else {
+    const checkInternet = () => window.setInternetStatus(navigator.onLine);
+    window.addEventListener("online", checkInternet);
+    window.addEventListener("offline", checkInternet);
+    checkInternet();
+}
 
 function renderGiosLegend() {
     const list = document.getElementById("gios-levels");
@@ -72,6 +113,8 @@ function isRecent(time) {
 }
 
 window.addStations = stations => {
+    // Odświeżenie listy stacji nie kasuje pomiarów, jeśli sieć zniknie w trakcie.
+    const previousStations = new Map(stationsById);
     stationLayer.clearLayers();
     stationsById.clear();
     for (const station of stations) {
@@ -88,6 +131,11 @@ window.addStations = stations => {
         }).bindPopup(popup, {maxWidth: 280}).addTo(stationLayer);
         stationsById.set(station.id, {marker, status, date, advice, pm, name: station.name, code: station.code});
     }
+    for (const id of stationsById.keys()) {
+        const previous = previousStations.get(id);
+        if (previous?.index) window.updateIndex(previous.index);
+        if (previous?.reading) window.updatePm(previous.reading);
+    }
     stationStatus.hidden = true;
     window.redrawAir();
 };
@@ -95,7 +143,11 @@ window.addStations = stations => {
 window.updateIndex = reading => {
     const station = stationsById.get(reading.id);
     if (!station) return;
-    station.index = reading;
+    // Nie zastępuj ostatniej poprawnej wartości błędem ani pustą odpowiedzią.
+    if (reading.time && categories.includes(reading.category)) {
+        if (!station.index || reading.time >= station.index.time) station.index = reading;
+    }
+    reading = station.index ?? reading;
     const level = levels[reading.category];
     const current = level && isRecent(reading.time);
     station.status.textContent = reading.error ? "Indeks niedostępny" :
@@ -104,26 +156,57 @@ window.updateIndex = reading => {
     summarizeCity();
     station.advice.textContent = current ? level[1] : "Sprawdź dane ponownie później.";
     window.refreshRegionalRecommendation();
+    updateConnectionStatus();
 };
 window.updatePm = reading => {
     const station = stationsById.get(reading.id);
     if (!station) return;
-    station.reading = reading;
+    if (reading.time && Number.isFinite(reading.value) && reading.value >= 0) {
+        if (!station.reading || reading.time >= station.reading.time) station.reading = reading;
+    }
+    reading = station.reading ?? reading;
     window.redrawAir();
     station.pm.textContent = typeof reading.value === "number"
         ? "PM10 · " + reading.value.toLocaleString("pl-PL") + " µg/m³ · " + reading.time + (isRecent(reading.time) ? "" : " (archiwalny)")
         : reading.error ? "Nie udało się pobrać PM10." : "Brak pomiaru PM10.";
+    updateConnectionStatus();
 };
+const panel = document.getElementById("recommendations");
+const legendView = document.getElementById("legend-view");
+const regionView = document.getElementById("region-view");
+const narrowScreen = window.matchMedia("(max-width: 760px)");
+
+// Na dużym ekranie panel jest częścią układu, na telefonie otwieramy go nad mapą.
+function adjustPanel() {
+    panel.close();
+    if (!narrowScreen.matches) panel.show();
+}
+adjustPanel();
+narrowScreen.addEventListener("change", adjustPanel);
+
+function showPanel(region) {
+    document.getElementById("data-legend").hidden = region;
+    document.getElementById("regional-recommendation").hidden = !region;
+    legendView.setAttribute("aria-pressed", String(!region));
+    regionView.setAttribute("aria-pressed", String(region));
+    if (narrowScreen.matches && !panel.open) panel.showModal();
+    panel.scrollTop = 0;
+}
+
+document.getElementById("open-legend").onclick = () => showPanel(false);
+document.getElementById("close-panel").onclick = () => panel.close();
+legendView.onclick = () => showPanel(false);
+regionView.onclick = () => showPanel(true);
+panel.onclick = event => {
+    if (event.target === panel && event.clientX < panel.getBoundingClientRect().left)
+        panel.close();
+};
+
 window.showRegionalRecommendation = (name, latlng) => {
     selectedRegion = {name, latlng};
-    document.getElementById("data-legend").hidden = true;
-    document.getElementById("regional-recommendation").hidden = false;
+    regionView.hidden = false;
     window.refreshRegionalRecommendation();
-};
-window.showDataLegend = () => {
-    selectedRegion = null;
-    document.getElementById("data-legend").hidden = false;
-    document.getElementById("regional-recommendation").hidden = true;
+    showPanel(true);
 };
 window.refreshRegionalRecommendation = () => {
     if (!selectedRegion) return;
@@ -139,6 +222,7 @@ window.refreshRegionalRecommendation = () => {
     const advice = document.getElementById("recommendation-advice");
     const source = document.getElementById("recommendation-source");
     const recommendation = window.getRegionalRecommendation(latlng);
+    index.style.setProperty("--level", recommendation ? levels[recommendation.category][0] : neutral);
     if (!recommendation) {
         index.textContent = "Brak aktualnego indeksu GIOŚ w okolicy.";
         advice.textContent = "Zalecenie będzie dostępne po pobraniu aktualnych danych ze stacji.";
@@ -171,7 +255,7 @@ window.getRegionalRecommendation = latlng => {
 };
 window.finishRefresh = () => { refresh.disabled = false; window.redrawAir(); };
 refresh.onclick = () => {
-    window.showDataLegend();
+    if (offline) return;
     refresh.disabled = true;
     stationStatus.textContent = "Odświeżanie danych GIOŚ…";
     stationStatus.hidden = false;

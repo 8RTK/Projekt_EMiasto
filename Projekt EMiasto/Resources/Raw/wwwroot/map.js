@@ -66,7 +66,9 @@ function setupLocation(map, bounds, districts) {
     locate.onclick = () => {
         locate.disabled = true;
         message.textContent = "Ustalanie pozycji…";
+        // Po nieudanej próbie poprzedni znacznik nie powinien wyglądać jak aktualna pozycja.
         if (position) map.removeLayer(position);
+        position = undefined;
         window.HybridWebView.SendRawMessage("locate");
     };
     window.showLocation = result => {
@@ -91,7 +93,12 @@ function setupLocation(map, bounds, districts) {
 
 async function showMap() {
     if (!window.L) {
-        mapStatus.textContent = "Mapa jest niedostępna. Sprawdź połączenie z internetem.";
+        mapStatus.textContent = "Mapa jest niedostępna. Sprawdź połączenie i wybierz „Odśwież”.";
+        refresh.disabled = false;
+        refresh.onclick = () => {
+            if (!offline) window.location.reload();
+        };
+        stationStatus.hidden = true;
         return;
     }
 

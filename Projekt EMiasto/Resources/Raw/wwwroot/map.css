@@ -1,4 +1,4 @@
-﻿html, body {
+html, body {
     height: 100%;
     margin: 0;
 }
@@ -18,7 +18,8 @@ body {
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-rows: minmax(0, 1fr);
 }
 
 #map {
@@ -28,19 +29,77 @@ body {
 }
 
 #recommendations {
+    position: static;
+    box-sizing: border-box;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    height: 100%;
+    max-height: none;
+    padding: 0 18px 24px;
     overflow-y: auto;
-    padding: 22px 18px;
-    background: #fafbf5;
-    border-left: 1px solid #cbd9ce;
+    overscroll-behavior: contain;
+    color: inherit;
+    background: #fcfdf9;
+    border: 0;
+    border-left: 1px solid #d5e0d9;
 }
 
-#recommendations .eyebrow {
-    color: #64796e;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .08em;
+#open-legend, #close-panel, .panel-nav:has(#region-view[hidden]) {
+    display: none;
 }
 
+.panel-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    position: sticky;
+    top: 0;
+    padding: 12px 0;
+    background: #fcfdf9;
+    border-bottom: 1px solid #dbe5de;
+}
+
+.panel-nav button {
+    background: transparent;
+    border: 0;
+    min-height: 44px;
+    padding: 0 14px;
+    font-weight: 600;
+}
+
+.panel-nav button[aria-pressed="true"] {
+    background: #dceee4;
+    color: #15533e;
+}
+
+#recommendations section {
+    padding-top: 12px;
+}
+
+#gios-levels li {
+    padding: 10px 0;
+    border-bottom: 1px solid #e1e9e3;
+}
+
+#regional-recommendation #recommendation-pm {
+    padding: 14px;
+    border-radius: 12px;
+    background: #edf4ee;
+    color: #1b503e;
+    font-weight: 600;
+}
+
+#recommendation-index::before {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    margin-right: 8px;
+    background: var(--level);
+}
 #recommendations h2 {
     margin: 8px 0 12px;
     font-size: 21px;
@@ -197,37 +256,71 @@ input {
     font-size: 12px;
 }
 
-@media(max-width:680px){
+#connection-status, #location-status:not(:empty) {
+    flex-basis: 100%;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: #fff1d5;
+    color: #604414;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+@media (max-width: 760px) {
     #dashboard {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: minmax(45vh, 1fr) auto;
+        grid-template-rows: minmax(0, 1fr);
+    }
+
+    #open-legend, #close-panel {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+    }
+
+    #open-legend span {
+        font: bold 13px Georgia, serif;
+        border: 1.5px solid;
+        border-radius: 50%;
+        width: 15px;
+        line-height: 15px;
     }
 
     #recommendations {
-        max-height: 28vh;
-        padding: 12px 16px;
-        border-left: 0;
-        border-top: 1px solid #cbd9ce;
+        position: fixed;
+        inset: 0 0 0 auto;
+        width: min(91vw, 380px);
+        border-radius: 20px 0 0 20px;
+        box-shadow: -8px 0 36px #102e2526;
     }
 
-    #recommendations h2 {
-        margin: 4px 0 8px;
-        font-size: 18px;
+    #recommendations::backdrop {
+        background: #0e292461;
     }
 
-    #recommendations h3 {
-        margin-top: 12px;
+    .panel-nav:has(#region-view[hidden]) {
+        display: flex;
+    }
+
+    #close-panel {
+        width: 44px;
+        margin-left: auto;
+        padding: 0;
+        font-size: 26px;
+        border-radius: 50%;
+        background: #edf2ee;
+    }
+
+    #tools .row:first-child button {
+        min-height: 44px;
+        white-space: nowrap;
     }
 
     #gios-levels {
-        gap: 6px;
-        margin: 8px 0;
+        gap: 0;
+        margin: 0;
     }
-
-    #recommendation-pm {
-        margin-bottom: 10px;
-    }
-
     #city-air {
         font-size: 12px;
         gap: 2px 12px;
@@ -266,7 +359,7 @@ input {
     bottom: 46px;
 }
 
-@media(max-width:680px){
+@media (max-width: 760px){
     #tools {
         padding: 8px;
         gap: 6px;
@@ -384,7 +477,7 @@ input {
     border-radius: 50%;
 }
 
-@media(max-width:680px){
+@media (max-width: 760px){
     #tools .row:first-child button {
         flex: 1;
     }
