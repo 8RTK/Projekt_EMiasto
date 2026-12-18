@@ -10,22 +10,33 @@ window.showStationError = message => {
 function addLandmarks(map) {
     const places = [
         ["Rynek Główny", 50.0617, 19.9373, "market",
+            "Rynek Główny jest jednym z największych średniowiecznych placów Europy i centralnym punktem Starego Miasta. Znajdują się tu między innymi Sukiennice i Kościół Mariacki.",
             "M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0ZM5 13v7h14v-7M10 20v-5h4v5"],
         ["Wawel", 50.0541, 19.9353, "castle",
+            "Wawel to historyczne wzgórze nad Wisłą i dawna siedziba polskich władców. Znajdują się tu Zamek Królewski oraz Katedra Wawelska.",
             "M3 21V5h2v3h3V5h1v7h6V5h1v3h3V5h2v16h-7v-4a2 2 0 0 0-4 0v4ZM12 11V2l4 2-4 2"],
         ["Plac Centralny", 50.0722, 20.0374, "square",
+            "Plac Centralny im. Ronalda Reagana jest głównym punktem urbanistycznego układu Nowej Huty. Otaczają go reprezentacyjne budynki i aleje zaprojektowane w stylu socrealistycznym.",
             "M2 9l10-6 10 6ZM5 12v6m5-6v6m4-6v6m5-6v6M3 21h18"],
         ["UKEN · ul. Podchorążych 2", 50.07389, 19.90861, "campus",
+            "Uniwersytet Komisji Edukacji Narodowej w Krakowie jest publiczną uczelnią kształcącą studentów w wielu dziedzinach. Zaznaczony punkt wskazuje budynek przy ul. Podchorążych 2.",
             "M2 9l10-5 10 5-10 5ZM6 12v5q6 5 12 0v-5M22 9v8"]
     ];
-    for (const [name, lat, lng, type, path] of places) {
+    for (const [name, lat, lng, type, description, path] of places) {
         const icon = L.divIcon({
             className: "landmark " + type,
             iconSize: [30, 30],
             html: `<span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg></span>`
         });
+        const details = document.createElement("section");
+        const title = document.createElement("h3");
+        title.textContent = name;
+        const summary = document.createElement("p");
+        summary.textContent = description;
+        details.append(title, summary);
         L.marker([lat, lng], {icon, title: name, riseOnHover: true})
             .bindTooltip(name, {className: "place", direction: "top", offset: [0, -16]})
+            .bindPopup(details, {maxWidth: 300})
             .addTo(map);
     }
     function spaceIcons() {
@@ -115,6 +126,7 @@ async function showMap() {
     stationLayer = L.layerGroup().addTo(map);
 
     const districtLayer = L.geoJSON(districts, {
+        className: "district-boundary",
         style: { color: "#254f45", weight: 1.4, fillOpacity: 0 }
     });
     const cityBounds = districtLayer.getBounds();
@@ -138,7 +150,8 @@ async function showMap() {
         stroke: false,
         fillColor: "#e8eee8",
         fillOpacity: 1,
-        interactive: false
+        interactive: false,
+        className: "map-mask"
     }).addTo(map);
     districtLayer.addTo(map);
     setupAir(map, districtLayer, cityBounds);
@@ -148,6 +161,7 @@ async function showMap() {
 
     const tiles = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
         attribution: 'Tiles &copy; Esri, HERE, Garmin, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors and the GIS user community · <a href="https://msip.krakow.pl/dataset/1483">MSIP Kraków</a> · <a href="https://powietrze.gios.gov.pl/pjp">GIOŚ</a>',
+        className: "basemap-tiles",
         bounds: viewBounds,
         noWrap: true,
         // Nad Krakowem Esri zwraca ten sam obraz zastępczy na poziomach 17 i 18.

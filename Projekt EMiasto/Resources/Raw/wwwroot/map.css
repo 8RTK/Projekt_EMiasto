@@ -488,3 +488,145 @@ input {
     }
 
 }
+
+html.dark-theme {
+    color-scheme: dark;
+}
+
+html.dark-theme body, html.dark-theme #map {
+    background: #111a16;
+    color: #e0ebe4;
+}
+
+html.dark-theme #recommendations, html.dark-theme .panel-nav {
+    color: #e0ebe4;
+    background: #19251f;
+    border-color: #35473d;
+}
+
+html.dark-theme .panel-nav {
+    border-bottom-color: #35473d;
+}
+
+html.dark-theme .panel-nav button[aria-pressed="true"] {
+    background: #294c3a;
+    color: #d8f2df;
+}
+
+html.dark-theme #recommendations p, html.dark-theme #recommendation-source {
+    color: #bdcfc3;
+}
+
+html.dark-theme #gios-levels li {
+    border-bottom-color: #35473d;
+}
+
+html.dark-theme #regional-recommendation #recommendation-pm {
+    background: #263a2f;
+    color: #d8f2df;
+}
+
+html.dark-theme #tools {
+    background: #19251f;
+    border-bottom-color: #35473d;
+}
+
+html.dark-theme button, html.dark-theme select {
+    color: #e0ebe4;
+    background: #26352d;
+    border-color: #4a6053;
+}
+
+html.dark-theme .panel-nav button {
+    background: transparent;
+    border: 0;
+}
+
+html.dark-theme #locate {
+    color: #f0fff4;
+    background: #28523b;
+}
+
+html.dark-theme #close-panel {
+    background: #26352d;
+}
+
+html.dark-theme #city-air {
+    border-bottom-color: #35473d;
+}
+
+html.dark-theme #connection-status, html.dark-theme #location-status:not(:empty) {
+    color: #f4dfb1;
+    background: #493a1e;
+}
+
+html.dark-theme #map-status, html.dark-theme #station-status {
+    color: #e0ebe4;
+    background: #26352d;
+}
+
+html.dark-theme .basemap-tiles {
+    filter: brightness(.75) invert(.88) hue-rotate(180deg) saturate(.75);
+}
+
+html.dark-theme .map-mask {
+    fill: #111a16 !important;
+}
+
+html.dark-theme .district-boundary {
+    stroke: #91aa9b !important;
+}
+
+html.dark-theme .leaflet-control-attribution {
+    color: #c1d0c6 !important;
+    background: #19251fee !important;
+}
+
+html.dark-theme .leaflet-control-attribution a {
+    color: #a9d8b8 !important;
+}
+
+html.dark-theme .leaflet-bar a, html.dark-theme .leaflet-bar a:hover {
+    color: #e0ebe4;
+    background: #26352d;
+    border-bottom-color: #4a6053;
+}
+
+html.dark-theme .leaflet-popup-content-wrapper, html.dark-theme .leaflet-popup-tip {
+    color: #e0ebe4;
+    background: #19251f;
+}
+
+html.dark-theme .leaflet-popup-content {
+    color: #e0ebe4;
+}
+
+html.dark-theme .leaflet-popup-content footer {
+    border-top-color: #35473d;
+}
+
+html.dark-theme .leaflet-tooltip.place {
+    color: #f0e2bd;
+    background: #342d20;
+}
+
+html.dark-theme .landmark {
+    --ink: #e3b978;
+}
+
+html.dark-theme .campus {
+    --ink: #a9c8ff;
+}
+
+html.dark-theme .castle {
+    --ink: #f0a2ad;
+}
+
+html.dark-theme .square {
+    --ink: #c5b2ff;
+}
+
+html.dark-theme .landmark span {
+    background: #202c25;
+    box-shadow: 0 2px 8px #0009;
+}

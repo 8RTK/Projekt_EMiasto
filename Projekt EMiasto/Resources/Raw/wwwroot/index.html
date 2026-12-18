@@ -24,6 +24,13 @@
         <div class="row">
             <label><input id="colors" type="checkbox" checked> Kolory PM10</label>
             <label><input id="points" type="checkbox" checked> Stacje</label>
+            <label for="theme-select">Motyw
+                <select id="theme-select" aria-label="Motyw aplikacji">
+                    <option value="system">Systemowy</option>
+                    <option value="light">Jasny</option>
+                    <option value="dark">Ciemny</option>
+                </select>
+            </label>
         </div>
         <div class="row">
             <select id="threshold" aria-label="Pokaż obszary według stężenia PM10">
@@ -78,6 +85,7 @@
     </main>
     <script src="air.js"></script>
     <script src="stations.js"></script>
+    <script src="theme.js"></script>
     <script src="map.js"></script>
 </body>
 </html>
