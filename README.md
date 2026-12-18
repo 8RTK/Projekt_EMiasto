@@ -2,6 +2,13 @@
 
 Robimy aplikację o jakości powietrza w Krakowie. Na mapie widać granice 18 dzielnic i punkty stacji GIOŚ. Po kliknięciu dzielnicy pokazuje się jej nazwa i numer. Kliknięcie stacji pokazuje nazwę, kod i ulicę, jeśli GIOŚ podał ją w odpowiedzi.
 
+## Zespół projektowy
+
+| Imię i nazwisko | Identyfikator | Nr albumu |
+| --- | --- | --- |
+| Bartosz Kurbiel | `8RTK` | 177909 |
+| Filip Leśnik | `Chlebakk` | 178701 |
+
 ## Zrobione
 
 - Podsumowanie nad mapą pokazuje typową jakość powietrza w Krakowie i najgorszą lokalną ocenę, jeśli jest gorsza. Sortujemy aktualne indeksy GIOŚ od najlepszego do najgorszego i wybieramy środkową kategorię (przy parzystej liczbie gorszą z dwóch środkowych). To szacunek aplikacji. Osobno pokazujemy średnią arytmetyczną PM10. Każde zestawienie wymaga co najmniej dwóch stacji z danymi z ostatnich trzech godzin. Filtry mapy nie zmieniają podsumowania.
