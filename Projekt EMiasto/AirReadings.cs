@@ -15,7 +15,8 @@ internal static class AirReadings
         using var response = await Client.GetAsync(path);
         response.EnsureSuccessStatusCode();
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        if (!json.RootElement.TryGetProperty(field, out var value))
+        if (json.RootElement.ValueKind != JsonValueKind.Object ||
+            !json.RootElement.TryGetProperty(field, out var value))
             throw new JsonException("Brak pola w odpowiedzi GIOŚ.");
         // Kopia pozostaje dostępna po zamknięciu dokumentu JSON.
         return value.Clone();
@@ -27,8 +28,8 @@ internal static class AirReadings
         return new
         {
             id,
-            category = value.GetProperty("Nazwa kategorii indeksu").GetString(),
-            time = value.GetProperty("Data danych źródłowych, z których policzono wartość indeksu dla wskaźnika st").GetString()
+            category = ReadText(value, "Nazwa kategorii indeksu"),
+            time = ReadText(value, "Data danych źródłowych, z których policzono wartość indeksu dla wskaźnika st")
         };
     }
 
@@ -38,22 +39,47 @@ internal static class AirReadings
         foreach (var sensor in sensors.EnumerateArray())
         {
             // Jedna stacja może mieć osobne stanowiska dla różnych zanieczyszczeń.
-            if (sensor.GetProperty("Wskaźnik - kod").GetString() != "PM10")
+            if (ReadText(sensor, "Wskaźnik - kod") != "PM10" ||
+                !sensor.TryGetProperty("Identyfikator stanowiska", out var sensorIdField) ||
+                sensorIdField.ValueKind != JsonValueKind.Number ||
+                !sensorIdField.TryGetInt32(out var sensorId))
                 continue;
 
-            var sensorId = sensor.GetProperty("Identyfikator stanowiska").GetInt32();
             var data = await FetchAsync($"data/getData/{sensorId}", "Lista danych pomiarowych");
 
-            // Najnowszy wpis bywa pusty, dlatego szukamy pierwszej liczby.
-            var rows = data.EnumerateArray()
-                .OrderByDescending(row => row.GetProperty("Data").GetString(), StringComparer.Ordinal);
-            foreach (var row in rows)
-            {
-                var value = row.GetProperty("Wartość");
-                if (value.ValueKind == JsonValueKind.Number)
-                    return new { id, value = value.GetDouble(), time = row.GetProperty("Data").GetString() };
-            }
+            if (FindLatestPm10(data) is { } reading)
+                return new { id, value = reading.Value, time = reading.Time };
         }
         return new { id };
+    }
+
+    private static (double Value, string Time)? FindLatestPm10(JsonElement data)
+    {
+        (double Value, string Time)? latest = null;
+        foreach (var row in data.EnumerateArray())
+        {
+            var time = ReadText(row, "Data");
+            if (string.IsNullOrWhiteSpace(time) ||
+                !row.TryGetProperty("Wartość", out var field) ||
+                field.ValueKind != JsonValueKind.Number ||
+                !field.TryGetDouble(out var value) ||
+                !double.IsFinite(value) || value < 0)
+                continue;
+
+            if (latest is null || string.CompareOrdinal(time, latest.Value.Time) > 0)
+                latest = (value, time);
+        }
+
+        return latest;
+    }
+
+    private static string? ReadText(JsonElement element, string propertyName)
+    {
+        if (element.ValueKind == JsonValueKind.Object &&
+            element.TryGetProperty(propertyName, out var value) &&
+            value.ValueKind == JsonValueKind.String)
+            return value.GetString();
+
+        return null;
     }
 }
