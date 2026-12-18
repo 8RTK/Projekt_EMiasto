@@ -36,7 +36,29 @@ function addLandmarks(map) {
 }
 
 // O pozycję pytamy dopiero po kliknięciu przycisku.
-function setupLocation(map, bounds) {
+function pointInRing(point, ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i];
+        const [xj, yj] = ring[j];
+        if ((yi > point.lat) !== (yj > point.lat) &&
+            point.lng < (xj - xi) * (point.lat - yi) / (yj - yi) + xi)
+            inside = !inside;
+    }
+    return inside;
+}
+
+function districtAt(point, districts) {
+    return districts.features.find(feature => {
+        const polygons = feature.geometry.type === "Polygon"
+            ? [feature.geometry.coordinates]
+            : feature.geometry.coordinates;
+        return polygons.some(rings =>
+            pointInRing(point, rings[0]) && !rings.slice(1).some(ring => pointInRing(point, ring)));
+    });
+}
+
+function setupLocation(map, bounds, districts) {
     const locate = document.getElementById("locate");
     let position;
     const message = document.getElementById("location-status");
@@ -60,6 +82,10 @@ function setupLocation(map, bounds) {
         position = L.circleMarker(point, {
             pane: "markerPane", radius: 8, color: "white", weight: 3, fillColor: "#1761ef", fillOpacity: 1
         }).addTo(map).bindTooltip("Tu jesteś").openTooltip();
+        const district = districtAt(point, districts);
+        if (district)
+            window.showRegionalRecommendation(
+                district.properties.number + " · " + district.properties.name, point);
     };
 }
 
@@ -110,7 +136,7 @@ async function showMap() {
     districtLayer.addTo(map);
     setupAir(map, districtLayer, cityBounds);
     addLandmarks(map);
-    setupLocation(map, cityBounds);
+    setupLocation(map, cityBounds, districts);
     new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById("map"));
 
     const tiles = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {

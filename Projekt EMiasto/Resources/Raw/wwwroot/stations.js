@@ -12,6 +12,23 @@ const refresh = document.getElementById("refresh");
 
 const categories = Object.keys(levels);
 const descriptions = ["bardzo dobre", "dobre", "umiarkowane", "dostateczne", "złe", "bardzo złe"];
+let selectedRegion;
+
+function renderGiosLegend() {
+    const list = document.getElementById("gios-levels");
+    for (const [category, [color, advice]] of Object.entries(levels)) {
+        const item = document.createElement("li");
+        const swatch = document.createElement("span");
+        const text = document.createElement("div");
+        swatch.className = "level-swatch";
+        swatch.style.backgroundColor = color;
+        line(text, "span", category).className = "level-name";
+        line(text, "span", advice);
+        item.append(swatch, text);
+        list.append(item);
+    }
+}
+renderGiosLegend();
 
 function summarizeCity() {
     const quality = document.getElementById("quality");
@@ -69,7 +86,7 @@ window.addStations = stations => {
         const marker = L.circleMarker([station.latitude, station.longitude], {
             radius: 9, color: "#fff", weight: 3, fillColor: neutral, fillOpacity: 1
         }).bindPopup(popup, {maxWidth: 280}).addTo(stationLayer);
-        stationsById.set(station.id, {marker, status, date, advice, pm});
+        stationsById.set(station.id, {marker, status, date, advice, pm, name: station.name, code: station.code});
     }
     stationStatus.hidden = true;
     window.redrawAir();
@@ -86,6 +103,7 @@ window.updateIndex = reading => {
     station.date.textContent = reading.time ? "Dane GIOŚ · " + reading.time : "";
     summarizeCity();
     station.advice.textContent = current ? level[1] : "Sprawdź dane ponownie później.";
+    window.refreshRegionalRecommendation();
 };
 window.updatePm = reading => {
     const station = stationsById.get(reading.id);
@@ -96,8 +114,64 @@ window.updatePm = reading => {
         ? "PM10 · " + reading.value.toLocaleString("pl-PL") + " µg/m³ · " + reading.time + (isRecent(reading.time) ? "" : " (archiwalny)")
         : reading.error ? "Nie udało się pobrać PM10." : "Brak pomiaru PM10.";
 };
+window.showRegionalRecommendation = (name, latlng) => {
+    selectedRegion = {name, latlng};
+    document.getElementById("data-legend").hidden = true;
+    document.getElementById("regional-recommendation").hidden = false;
+    window.refreshRegionalRecommendation();
+};
+window.showDataLegend = () => {
+    selectedRegion = null;
+    document.getElementById("data-legend").hidden = false;
+    document.getElementById("regional-recommendation").hidden = true;
+};
+window.refreshRegionalRecommendation = () => {
+    if (!selectedRegion) return;
+
+    const {name, latlng} = selectedRegion;
+    const pm10 = window.estimatePm10At?.(latlng);
+    document.getElementById("recommendation-region").textContent = name;
+    document.getElementById("recommendation-pm").textContent = typeof pm10 === "number"
+        ? "Szacowane PM10 w tej okolicy · " + pm10.toLocaleString("pl-PL", {maximumFractionDigits: 1}) + " µg/m³."
+        : "Za mało aktualnych pomiarów PM10, aby oszacować jakość w tej okolicy.";
+
+    const index = document.getElementById("recommendation-index");
+    const advice = document.getElementById("recommendation-advice");
+    const source = document.getElementById("recommendation-source");
+    const recommendation = window.getRegionalRecommendation(latlng);
+    if (!recommendation) {
+        index.textContent = "Brak aktualnego indeksu GIOŚ w okolicy.";
+        advice.textContent = "Zalecenie będzie dostępne po pobraniu aktualnych danych ze stacji.";
+        source.textContent = "";
+        return;
+    }
+
+    index.textContent = "Indeks GIOŚ · " + recommendation.category;
+    advice.textContent = recommendation.advice;
+    source.textContent = recommendation.source;
+};
+window.getRegionalRecommendation = latlng => {
+    let nearest;
+    let nearestDistance = Infinity;
+    for (const station of stationsById.values()) {
+        if (!station.index || !levels[station.index.category] || !isRecent(station.index.time)) continue;
+        const distance = station.marker.getLatLng().distanceTo(latlng);
+        if (distance < nearestDistance) {
+            nearest = station;
+            nearestDistance = distance;
+        }
+    }
+    if (!nearest) return null;
+
+    return {
+        category: nearest.index.category,
+        advice: levels[nearest.index.category][1],
+        source: "Najbliższa stacja: " + nearest.name + " · dane z " + nearest.index.time + "."
+    };
+};
 window.finishRefresh = () => { refresh.disabled = false; window.redrawAir(); };
 refresh.onclick = () => {
+    window.showDataLegend();
     refresh.disabled = true;
     stationStatus.textContent = "Odświeżanie danych GIOŚ…";
     stationStatus.hidden = false;

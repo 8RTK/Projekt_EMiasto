@@ -41,9 +41,32 @@
         </section>
         <div id="location-status" role="status"></div>
     </header>
-    <div id="map" aria-label="Mapa dzielnic Krakowa"></div>
-    <div id="map-status" role="status">Ładowanie mapy…</div>
-    <div id="station-status" role="status">Ładowanie stacji GIOŚ…</div>
+    <main id="dashboard">
+        <div id="map" aria-label="Mapa dzielnic Krakowa">
+            <div id="map-status" role="status">Ładowanie mapy…</div>
+            <div id="station-status" role="status">Ładowanie stacji GIOŚ…</div>
+        </div>
+        <aside id="recommendations" aria-live="polite">
+            <section id="data-legend">
+                <span class="eyebrow">LEGENDA DANYCH GIOŚ</span>
+                <h2>Jak czytać dane?</h2>
+                <p>Indeks jakości powietrza GIOŚ opisuje kategorię warunków i powiązane z nią zalecenia zdrowotne.</p>
+                <ul id="gios-levels"></ul>
+                <h3>PM10 na mapie</h3>
+                <p>PM10 to stężenie pyłu zawieszonego, podawane w µg/m³. Kolor mapy pokazuje szacunek między stacjami, nie osobny pomiar w każdym miejscu.</p>
+                <p>Szacunek powstaje z pomiarów stacji z ostatnich 3 godzin. Bliższe stacje mają większy wpływ; potrzebne są dane z co najmniej dwóch stacji.</p>
+                <p>Skala kolorów: zielony przy 0, żółty przy 50, czerwony od 100 µg/m³. Zalecenie dla okolicy opiera się osobno na aktualnym indeksie najbliższej stacji GIOŚ.</p>
+            </section>
+            <section id="regional-recommendation" hidden>
+                <span class="eyebrow">JAKOŚĆ POWIETRZA · OKOLICA</span>
+                <h2 id="recommendation-region"></h2>
+                <p id="recommendation-pm"></p>
+                <div id="recommendation-index"></div>
+                <p id="recommendation-advice"></p>
+                <small id="recommendation-source"></small>
+            </section>
+        </aside>
+    </main>
     <script src="air.js"></script>
     <script src="stations.js"></script>
     <script src="map.js"></script>

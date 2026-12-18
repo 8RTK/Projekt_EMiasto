@@ -1,6 +1,6 @@
 ﻿# Projekt EMiasto
 
-Robimy aplikację o jakości powietrza w Krakowie. Na mapie widać granice 18 dzielnic i punkty stacji GIOŚ. Po kliknięciu dzielnicy pokazuje się jej nazwa i numer. Kliknięcie stacji pokazuje nazwę, kod i ulicę, jeśli GIOŚ podał ją w odpowiedzi.
+Robimy aplikację o jakości powietrza w Krakowie. Na mapie widać granice 18 dzielnic i punkty stacji GIOŚ. Panel obok mapy początkowo wyjaśnia dane i kategorie GIOŚ. Po kliknięciu dzielnicy albo ustaleniu lokalizacji pokazuje jej nazwę, numer i zalecenie dla okolicy zamiast wyskakującego okna szczegółów dzielnicy. Kliknięcie stacji pokazuje nazwę, kod i ulicę, jeśli GIOŚ podał ją w odpowiedzi.
 
 ## Zespół projektowy
 
@@ -16,6 +16,7 @@ Robimy aplikację o jakości powietrza w Krakowie. Na mapie widać granice 18 dz
 - Mapa Leaflet na jasnym podkładzie Esri World Light Gray. Przesuwanie i oddalanie są ograniczone do Krakowa, a podkład poza obrysami dzielnic jest zasłonięty. Przy powiększeniu 17 i 18 Leaflet skaluje kafelki z poziomu 16, ponieważ wyższe poziomy Esri zwracają obraz zastępczy nad Krakowem.
 - Kolor obszarów i punktów odpowiada PM10 w µg/m³. Skala przechodzi od zieleni przez żółty (50) do czerwieni (100 i więcej). Filtr ukrywa obszary poniżej wybranego progu. Szare punkty nie mają aktualnego pomiaru. Przełącznik „Kolory PM10” ukrywa warstwę barwną i zachowuje wybrany próg. Widoczność stacji można zmieniać niezależnie.
 - Kliknięcie dzielnicy pokazuje szacunek w wybranym miejscu. Używamy średniej ważonej odwrotnością kwadratu odległości na mapie. Uwzględniamy co najmniej dwie stacje z pomiarami do 3 godzin. Na obrzeżach i daleko od stacji wynik jest mniej pewny. Skala jest poglądowa. Oficjalny indeks GIOŚ można sprawdzić w szczegółach stacji.
+- Panel zaleceń pokazuje szacowane PM10 dla wybranego miejsca oraz zalecenie z aktualnego indeksu GIOŚ najbliższej stacji. Po kliknięciu innej dzielnicy lub ustaleniu lokalizacji panel aktualizuje się dla tej okolicy; PM10 i indeks stacji są wyświetlane osobno.
 - Mapa pokazuje komunikaty, jeśli GIOŚ nie odpowiada w ciągu 15 sekund, zwraca błąd lub dane w innym formacie.
 
 Aplikacja otwiera mapę od razu. „Moja lokalizacja” prosi o dostęp do położenia i pokazuje jednorazową pozycję w zasięgu mapy. Ikony oznaczają Rynek Główny, Wawel, Plac Centralny i [UKEN przy ul. Podchorążych 2](https://www.uken.krakow.pl/infrastruktura-1/nowy-budynek-up-ul-podchorazych-2). Dotknij ikony lub najedź na nią, aby zobaczyć nazwę.
@@ -41,7 +42,7 @@ Dla dwóch stacji z wynikami 100 i 50 µg/m³ w połowie drogi otrzymamy 75 µg/
 | --- | --- |
 | `Projekt EMiasto/MainPage.xaml` | Widok mapy. |
 | `Projekt EMiasto/MainPage.xaml.cs` | Zapytanie do GIOŚ, filtrowanie kodów `MPKRAK`, obsługa błędów i przekazanie danych do mapy. |
-| `Projekt EMiasto/Resources/Raw/wwwroot/index.html` | Układ strony i przyciski. |
+| `Projekt EMiasto/Resources/Raw/wwwroot/index.html` | Układ strony, przyciski i panel zaleceń dla wybranej okolicy. |
 | `Projekt EMiasto/Resources/Raw/wwwroot/map.js` | Uruchomienie Leaflet, granice dzielnic, ikony miejsc i lokalizacja. |
 | `Projekt EMiasto/Resources/Raw/wwwroot/map.css` | Wygląd mapy i panelu. |
 | `Projekt EMiasto/Resources/Raw/wwwroot/dzielnice.json` | Lokalne granice dzielnic w GeoJSON. Współrzędne przeliczyliśmy z EPSG:2178 na WGS84. |

@@ -56,6 +56,8 @@ function setupAir(map, districts, bounds) {
         }
     });
     const surface = new Surface({bounds, noWrap: true, opacity: .58, zIndex: 300}).addTo(map);
+    window.estimatePm10At = latlng =>
+        samples.length >= 2 ? estimate(project(latlng), samples) : null;
     const colors = document.getElementById("colors");
     colors.onchange = () => {
         filter.disabled = !colors.checked;
@@ -69,22 +71,10 @@ function setupAir(map, districts, bounds) {
         else map.removeLayer(stationLayer);
     };
 
-    let selected;
-    function describe() {
-        if (!selected) return;
-        const {element, latlng} = selected;
-        const value = samples.length >= 2 ? estimate(project(latlng), samples) : null;
-        element.textContent = value === null ? "Za mało danych do oszacowania PM10" :
-            "Szacowane PM10 w tym miejscu · " + value.toLocaleString("pl-PL", {maximumFractionDigits: 1}) + " µg/m³";
-    }
     districts.eachLayer(layer => {
         layer.on("click", event => {
             const props = layer.feature.properties;
-            const popup = document.createElement("section");
-            line(popup, "h3", props.number + " · " + props.name);
-            selected = {element: line(popup, "div", ""), latlng: event.latlng};
-            describe();
-            L.popup().setLatLng(event.latlng).setContent(popup).openOn(map);
+            window.showRegionalRecommendation(props.number + " · " + props.name, event.latlng);
         });
     });
 
@@ -104,7 +94,7 @@ function setupAir(map, districts, bounds) {
                 + " µg/m³ (" + samples.length + "/" + stationsById.size + " stacji)";
         }
         if (colors.checked) surface.redraw();
-        describe();
+        window.refreshRegionalRecommendation();
     };
     // Usuwamy z obliczeń odczyty starsze niż trzy godziny, nawet bez odświeżenia.
     setInterval(window.redrawAir, 60000);
