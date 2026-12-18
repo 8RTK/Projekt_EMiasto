@@ -18,7 +18,7 @@ Robimy aplikację o jakości powietrza w Krakowie. Na mapie widać granice 18 dz
 - Kliknięcie dzielnicy pokazuje szacunek w wybranym miejscu. Używamy średniej ważonej odwrotnością kwadratu odległości na mapie. Uwzględniamy co najmniej dwie stacje z pomiarami do 3 godzin. Na obrzeżach i daleko od stacji wynik jest mniej pewny. Skala jest poglądowa. Oficjalny indeks GIOŚ można sprawdzić w szczegółach stacji.
 - Panel pokazuje szacowane PM10 dla wybranego miejsca oraz zalecenie z najbliższej stacji, która ma aktualny indeks GIOŚ. PM10 i indeks stacji są wyświetlane osobno. Na telefonie panel wysuwa się z prawej po kliknięciu dzielnicy lub przycisku „Legenda”. Można przełączyć się między widokami „Legenda” i „Okolica”, a panel zamknąć krzyżykiem lub dotknięciem poza nim. Na szerokim ekranie panel jest widoczny obok mapy.
 - Mapa pokazuje komunikaty, jeśli GIOŚ nie odpowiada w ciągu 15 sekund, zwraca błąd lub dane w innym formacie.
-- Po utracie internetu aplikacja po około sekundzie pokazuje komunikat. Zachowujemy wcześniej wczytane pomiary podczas pracy z otwartą mapą i podajemy osobno datę i godzinę najnowszego dostępnego odczytu PM10 i indeksu GIOŚ. Do szacowania na mapie nadal używamy pomiarów z ostatnich trzech godzin. Po powrocie połączenia komunikat znika i można ponownie wybrać „Odśwież”.
+- Po utracie internetu aplikacja po około sekundzie pokazuje komunikat. Pomiary trzymamy w pamięci otwartej mapy. Jeśli zdążyły się wczytać, podajemy osobno datę i godzinę najnowszego dostępnego odczytu PM10 i indeksu GIOŚ. Po ponownym uruchomieniu aplikacji bez internetu wcześniejsze pomiary są niedostępne. Do szacowania na mapie nadal używamy pomiarów z ostatnich trzech godzin. Po powrocie połączenia komunikat znika i można ponownie wybrać „Odśwież”.
 
 Aplikacja otwiera mapę od razu. „Moja lokalizacja” prosi o dostęp do położenia i pokazuje jednorazową pozycję w zasięgu mapy. Przy ponownej próbie usuwamy poprzedni znacznik. Jeśli brakuje uprawnień, lokalizacja jest wyłączona lub pozycja jest niedostępna, aplikacja pokazuje komunikat. Ikony oznaczają Rynek Główny, Wawel, Plac Centralny i [UKEN przy ul. Podchorążych 2](https://www.uken.krakow.pl/infrastruktura-1/nowy-budynek-up-ul-podchorazych-2). Dotknij ikony lub najedź na nią, aby zobaczyć nazwę.
 
@@ -38,6 +38,8 @@ Funkcja `estimate` w `air.js` przypisuje każdej stacji wagę równą 1/d², gdz
 Dla dwóch stacji z wynikami 100 i 50 µg/m³ w połowie drogi otrzymamy 75 µg/m³. Gdy pierwsza stacja jest dwa razy bliżej niż druga, jej waga jest cztery razy większa. Wynik wynosi wtedy (4 × 100 + 50) / 5 = 90 µg/m³.
 
 ## Gdzie co jest
+
+Frontend mapy działa w widoku HybridWebView aplikacji .NET MAUI. HTML określa układ, CSS wygląd, a JavaScript obsługuje mapę Leaflet, filtry, panel zaleceń i wyświetlanie pomiarów. Kod C# pobiera dane z GIOŚ i obsługuje funkcje urządzenia, takie jak lokalizacja i sprawdzanie połączenia.
 
 | Plik | Co zawiera |
 | --- | --- |
